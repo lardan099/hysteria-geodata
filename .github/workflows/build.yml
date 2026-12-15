@@ -162,7 +162,18 @@ jobs:
             exit 1
           fi
 
-          cp publish/geosite.dat "${GITHUB_WORKSPACE}/dist/geosite.dat"
+      - name: Stabilize GeoSite before checksumming
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin refs/heads/release
+          git show FETCH_HEAD:geosite.dat > upstream/previous-geosite.dat
+
+          # Share the builder's pinned routercommon and protobuf dependencies.
+          cd domain-list-custom
+          go test ../stable-geosite/*.go
+          go run ../stable-geosite/main.go \
+            publish/geosite.dat ../upstream/previous-geosite.dat ../dist/geosite.dat
 
       - name: Generate checksums
         shell: bash
