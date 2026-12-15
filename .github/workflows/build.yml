@@ -162,18 +162,25 @@ jobs:
             exit 1
           fi
 
+      - name: Verify published GeoSite baseline
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The release branch can advance before the assets are published.
+          gh release download --repo "$GITHUB_REPOSITORY" --dir upstream/previous \
+            --pattern geosite.dat --pattern geosite.dat.sha256sum
+          (cd upstream/previous && sha256sum --check --strict geosite.dat.sha256sum)
+
       - name: Stabilize GeoSite before checksumming
         shell: bash
         run: |
-          set -euo pipefail
-          git fetch --no-tags --depth=1 origin refs/heads/release
-          git show FETCH_HEAD:geosite.dat > upstream/previous-geosite.dat
-
           # Share the builder's pinned routercommon and protobuf dependencies.
           cd domain-list-custom
           go test ../stable-geosite/*.go
           go run ../stable-geosite/main.go \
-            publish/geosite.dat ../upstream/previous-geosite.dat ../dist/geosite.dat
+            publish/geosite.dat ../upstream/previous/geosite.dat ../dist/geosite.dat
 
       - name: Generate checksums
         shell: bash

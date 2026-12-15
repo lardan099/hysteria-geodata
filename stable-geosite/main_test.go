@@ -27,17 +27,29 @@ func TestStableGeoSite(t *testing.T) {
 		return &router.GeoSite{CountryCode: "A", Domain: rules}
 	}
 	other := &router.GeoSite{CountryCode: "Z", Domain: []*router.Domain{b}}
-	legacy := encodeList(t, other, site(c, a, b, a))
+	legacy := encodeList(t, other, site(c, a, b))
 	permuted := encodeList(t, site(a, a, c, b), other)
 	out, err := stabilize(permuted, legacy)
 	if err != nil || !bytes.Equal(out, legacy) {
 		t.Fatalf("reordered build rotated the published file: %v", err)
 	}
 
+	dirty := encodeList(t, other, site(c, a, b, a, a))
+	clean, err := stabilize(permuted, dirty)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected, removed, err := canonical(legacy)
+	if err != nil || removed != 0 || !bytes.Equal(clean, expected) {
+		t.Fatalf("failed to clean previous release: %v", err)
+	}
+	if again, err := stabilize(dirty, clean); err != nil || !bytes.Equal(again, clean) {
+		t.Fatalf("changes in duplicate counts rotated the clean file: %v", err)
+	}
+
 	for name, changed := range map[string][]byte{
 		"type":      encodeList(t, other, site(c, a, a, a)),
 		"attribute": encodeList(t, other, site(a, a, b, a)),
-		"duplicate": encodeList(t, other, site(c, a, b)),
 		"category":  encodeList(t, site(c, a, b, a)),
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -49,8 +61,8 @@ func TestStableGeoSite(t *testing.T) {
 			if err != nil || !bytes.Equal(first, second) {
 				t.Fatalf("sort depends on input order: %v", err)
 			}
-			again, err := canonical(first)
-			if err != nil || !bytes.Equal(first, again) {
+			again, removed, err := canonical(first)
+			if err != nil || removed != 0 || !bytes.Equal(first, again) {
 				t.Fatalf("not idempotent: %v", err)
 			}
 		})
